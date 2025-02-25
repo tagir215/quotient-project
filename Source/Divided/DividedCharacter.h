@@ -6,6 +6,8 @@
 #include "GameFramework/Character.h"
 #include "Logging/LogMacros.h"
 #include "Components/TextRenderComponent.h"
+#include "Public/SelectionState.h"
+#include "Public/Renderer.h"
 #include "DividedCharacter.generated.h"
 
 class UInputComponent;
@@ -112,35 +114,15 @@ public:
 	/** Returns FirstPersonCameraComponent subobject **/
 	UCameraComponent* GetFirstPersonCameraComponent() const { return FirstPersonCameraComponent; }
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Design")
-	float ScaleDivisor = 100;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Design")
-	float MaxScalorDistance = 1000;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "LineRendering", Instanced)
+	URenderer* Renderer;
 
 private:
 
+	SelectionState SelectionState;
 
-	float GetDrawScale(const FVector& Point);
 
-	TMap<uint64, FVector> SelectedPoints;
-	TMap<uint64, FVector> CompletedPoints;
 
-	struct CompletedLine {
-		uint64 P1;
-		uint64 P2;
-	};
-
-	TArray<CompletedLine> CompletedLines;
-	int ToFinalizeCount = 0;
-
-	uint8 ActivePoints = 0;
-	FVector DividendP1;
-	FVector DividendP2;
-	FVector DivisorP1;
-	FVector DivisorP2;
-
-	FVector ClosestP;
 	float ClosestPDist = BIG_NUMBER;
 	const float MIN_DIST = 100000;
 	bool BroadcastedDivisionEvent = false;

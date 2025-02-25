@@ -120,34 +120,12 @@ void ADividedCharacter::Tick(float deltaTime)
 {
 	Super::Tick(deltaTime);
 
+	Renderer->RenderSelectionState(SelectionState, this);
 
-	float r = 8;
-	float sA = GetDrawScale((DividendP1 + DividendP2) * 0.5f);
-	if ((ActivePoints & 0b00000001) == 0b00000001) {
-		DrawDebugSphere(GetWorld(), DividendP1, r * sA, 0, FColor::Orange);
-	}
-	if ((ActivePoints & 0b00000010) == 0b00000010) {
-		DrawDebugSphere(GetWorld(), DividendP2, r * sA, 0, FColor::Orange);
-	}
-	if ((ActivePoints & 0b00000011) == 0b00000011) {
-		DrawDebugLine(GetWorld(), DividendP1, DividendP2, FColor::Orange, false, 0, 100, 3 * sA);
-	}
-
-	float sB = GetDrawScale((DivisorP1 + DivisorP2) * 0.5f);
-	if ((ActivePoints & 0b00000100) == 0b00000100) {
-		DrawDebugSphere(GetWorld(), DivisorP1, r * sB, 0, FColor::Blue);
-	}
-	if ((ActivePoints & 0b00001000) == 0b00001000) {
-		DrawDebugSphere(GetWorld(), DivisorP2, r * sB, 0, FColor::Blue);
-	}
-	if ((ActivePoints & 0b00001100) == 0b00001100) {
-		DrawDebugLine(GetWorld(), DivisorP1, DivisorP2, FColor::Blue, false, 0, 100, 3 * sB);
-	}
-
-	if ((ActivePoints & 0b00001111) == 0b00001111) {
+	if ((SelectionState.ActivePoints & 0b00001111) == 0b00001111) {
 		if (!BroadcastedDivisionEvent) {
-			float l1 = FVector::Distance(DividendP1, DividendP2);
-			float l2 = FVector::Distance(DivisorP1, DivisorP2);
+			float l1 = FVector::Distance(SelectionState.DividendP1, SelectionState.DividendP2);
+			float l2 = FVector::Distance(SelectionState.DivisorP1, SelectionState.DivisorP2);
 			float value = l1 / l2;
 			Quotient = value;
 			Text->SetText(FText::FromString(FString::SanitizeFloat(value)));
@@ -160,9 +138,9 @@ void ADividedCharacter::Tick(float deltaTime)
 	}
 
 
-	for (const CompletedLine& completedLine : CompletedLines) {
-		FVector P1 = CompletedPoints[completedLine.P1];
-		FVector P2 = CompletedPoints[completedLine.P2];
+	for (const CompletedLine& completedLine : SelectionState.CompletedLines) {
+		FVector P1 = SelectionState.CompletedPoints[completedLine.P1];
+		FVector P2 = SelectionState.CompletedPoints[completedLine.P2];
 		DrawDebugLine(GetWorld(), P1, P2, FColor::FromHex("#808080"), false, 0, 10, 3);
 	}
 }
@@ -171,41 +149,42 @@ void ADividedCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	Text = FindComponentByClass<UTextRenderComponent>();
+	//Renderer = NewObject<URenderer>(this);
 }
 
 void ADividedCharacter::LockSolution()
 {
-	uint64 KeyA1 = GetKey(DividendP1);
-	uint64 KeyA2 = GetKey(DividendP2);
-	uint64 KeyB1 = GetKey(DivisorP1);
-	uint64 KeyB2 = GetKey(DivisorP2);
-	CompletedPoints.FindOrAdd(KeyA1) = DividendP1;
-	CompletedPoints.FindOrAdd(KeyA2) = DividendP2;
-	CompletedPoints.FindOrAdd(KeyB1) = DivisorP1;
-	CompletedPoints.FindOrAdd(KeyB2) = DivisorP2;
-	CompletedLines.Add(CompletedLine(KeyA1, KeyA2));
-	CompletedLines.Add(CompletedLine(KeyB1, KeyB2));
-	ToFinalizeCount += 2;
+	uint64 KeyA1 = GetKey(SelectionState.DividendP1);
+	uint64 KeyA2 = GetKey(SelectionState.DividendP2);
+	uint64 KeyB1 = GetKey(SelectionState.DivisorP1);
+	uint64 KeyB2 = GetKey(SelectionState.DivisorP2);
+	SelectionState.CompletedPoints.FindOrAdd(KeyA1) = SelectionState.DividendP1;
+	SelectionState.CompletedPoints.FindOrAdd(KeyA2) = SelectionState.DividendP2;
+	SelectionState.CompletedPoints.FindOrAdd(KeyB1) = SelectionState.DivisorP1;
+	SelectionState.CompletedPoints.FindOrAdd(KeyB2) = SelectionState.DivisorP2;
+	SelectionState.CompletedLines.Add(CompletedLine(KeyA1, KeyA2));
+	SelectionState.CompletedLines.Add(CompletedLine(KeyB1, KeyB2));
+	SelectionState.ToFinalizeCount += 2;
 
 	Clear();
 }
 
 void ADividedCharacter::FinalizeSolution()
 {
-	ToFinalizeCount = 0;
+	SelectionState.ToFinalizeCount = 0;
 }
 
 void ADividedCharacter::ResetSolution()
 {
-	for (int i = 0; i < ToFinalizeCount; ++i) {
-		uint64 key1 = CompletedLines.Last().P1;
-		uint64 key2 = CompletedLines.Last().P2;
-		int Num = CompletedLines.Num();
-		CompletedLines.RemoveAt(Num - 1);
-		CompletedPoints.Remove(key1);
-		CompletedPoints.Remove(key2);
+	for (int i = 0; i < SelectionState.ToFinalizeCount; ++i) {
+		uint64 key1 = SelectionState.CompletedLines.Last().P1;
+		uint64 key2 = SelectionState.CompletedLines.Last().P2;
+		int Num = SelectionState.CompletedLines.Num();
+		SelectionState.CompletedLines.RemoveAt(Num - 1);
+		SelectionState.CompletedPoints.Remove(key1);
+		SelectionState.CompletedPoints.Remove(key2);
 	}
-	ToFinalizeCount = 0;
+	SelectionState.ToFinalizeCount = 0;
 }
 
 //////////////////////////////////////////////////////////////////////////// Input
@@ -247,13 +226,6 @@ void ADividedCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCo
 	{
 		UE_LOG(LogTemplateCharacter, Error, TEXT("'%s' Failed to find an Enhanced Input Component! This template is built to use the Enhanced Input system. If you intend to use the legacy system, then you will need to update this C++ file."), *GetNameSafe(this));
 	}
-}
-
-float ADividedCharacter::GetDrawScale(const FVector& Point)
-{
-	float D = FVector::Distance(Point, GetActorLocation());
-	float Dist = D < MaxScalorDistance ? D : MaxScalorDistance;
-	return Dist / ScaleDivisor;
 }
 
 
@@ -379,13 +351,7 @@ void ADividedCharacter::HighLight(UStaticMeshComponent* MeshComponent, FVector H
 		}
 	}
 
-	DrawDebugSphere(
-		GetWorld(),
-		HitLocation,
-		0.5f * GetDrawScale(HitLocation),
-		10,
-		FColor::Yellow
-	);
+	Renderer->RenderInspectedPoint(HitLocation, this);
 
 	uint64 key = GetKey(ClosestLine);
 
@@ -561,17 +527,11 @@ void ADividedCharacter::HighLight(UStaticMeshComponent* MeshComponent, FVector H
 		}
 	}
 
-	ClosestP = ClosestPoint;
+	SelectionState.ClosestP = ClosestPoint;
 	ClosestPDist = ClosestDist;
 
 	if (ClosestDist < MIN_DIST) {
-		DrawDebugSphere(
-			GetWorld(),
-			ClosestPoint,
-			4 * GetDrawScale(ClosestPoint),
-			0,
-			FColor::Yellow
-		);
+		Renderer->RenderSnappingPoint(ClosestPoint, this);
 	}
 
 }
@@ -581,29 +541,29 @@ void ADividedCharacter::SelectA()
 	if (ClosestPDist >= MIN_DIST) {
 		return;
 	}
-	uint64 Key = GetKey(ClosestP);
-	if (SelectedPoints.Contains(Key) || CompletedPoints.Contains(Key)) {
+	uint64 Key = GetKey(SelectionState.ClosestP);
+	if (SelectionState.SelectedPoints.Contains(Key) || SelectionState.CompletedPoints.Contains(Key)) {
 		return;
 	}
 
-	if (ActivePoints & (1 << 1)) {
+	if (SelectionState.ActivePoints & (1 << 1)) {
 		return;
 	}
 
-	if (ActivePoints & 1) {
+	if (SelectionState.ActivePoints & 1) {
 		// check it doesn't intersect other completed lines
 		if (!CheckLineDoesntIntersect(true))
 			return;
 
-		ActivePoints |= (1 << 1);
-		DividendP2 = ClosestP;
+		SelectionState.ActivePoints |= (1 << 1);
+		SelectionState.DividendP2 = SelectionState.ClosestP;
 	}
 	else {
-		ActivePoints |= 1;
-		DividendP1 = ClosestP;
+		SelectionState.ActivePoints |= 1;
+		SelectionState.DividendP1 = SelectionState.ClosestP;
 	}
 
-	SelectedPoints.FindOrAdd(Key) = ClosestP;
+	SelectionState.SelectedPoints.FindOrAdd(Key) = SelectionState.ClosestP;
 }
 
 void ADividedCharacter::SelectB()
@@ -611,28 +571,28 @@ void ADividedCharacter::SelectB()
 	if (ClosestPDist >= MIN_DIST) {
 		return;
 	}
-	uint64 Key = GetKey(ClosestP);
-	if (SelectedPoints.Contains(Key) || CompletedPoints.Contains(Key)) {
+	uint64 Key = GetKey(SelectionState.ClosestP);
+	if (SelectionState.SelectedPoints.Contains(Key) || SelectionState.CompletedPoints.Contains(Key)) {
 		return;
 	}
 
-	if (ActivePoints & (1 << 3)) {
+	if (SelectionState.ActivePoints & (1 << 3)) {
 		return;
 	}
 
-	if (ActivePoints & (1 << 2)) {
+	if (SelectionState.ActivePoints & (1 << 2)) {
 		if (!CheckLineDoesntIntersect(false))
 			return;
 
-		ActivePoints |= (1 << 3);
-		DivisorP2 = ClosestP;
+		SelectionState.ActivePoints |= (1 << 3);
+		SelectionState.DivisorP2 = SelectionState.ClosestP;
 	}
 	else {
-		ActivePoints |= (1 << 2);
-		DivisorP1 = ClosestP;
+		SelectionState.ActivePoints |= (1 << 2);
+		SelectionState.DivisorP1 = SelectionState.ClosestP;
 	}
 
-	SelectedPoints.FindOrAdd(Key) = ClosestP;
+	SelectionState.SelectedPoints.FindOrAdd(Key) = SelectionState.ClosestP;
 }
 
 bool ADividedCharacter::CheckLineDoesntIntersect(bool IsA)
@@ -640,19 +600,19 @@ bool ADividedCharacter::CheckLineDoesntIntersect(bool IsA)
 	FVector TestLineA;
 	FVector TestLineB;
 	if (IsA) {
-		TestLineA = DividendP1;
-		TestLineB = ClosestP;
+		TestLineA = SelectionState.DividendP1;
+		TestLineB = SelectionState.ClosestP;
 	}
 	else {
-		TestLineA = DivisorP1;
-		TestLineB = ClosestP;
+		TestLineA = SelectionState.DivisorP1;
+		TestLineB = SelectionState.ClosestP;
 	}
 
 	bool Intersects = false;
 	FVector IntersectPoint;
-	for (CompletedLine& line : CompletedLines) {
-		FVector LineA = CompletedPoints[line.P1];
-		FVector LineB = CompletedPoints[line.P2];
+	for (CompletedLine& line : SelectionState.CompletedLines) {
+		FVector LineA = SelectionState.CompletedPoints[line.P1];
+		FVector LineB = SelectionState.CompletedPoints[line.P2];
 		DividedMathUtility::IntersectBetweenLines(TestLineA, TestLineB, LineA, LineB, &Intersects, &IntersectPoint);
 		if (Intersects) {
 			DrawDebugSphere(GetWorld(), IntersectPoint, 5.0f, 10, FColor::Red, false, 40, 20);
@@ -662,20 +622,20 @@ bool ADividedCharacter::CheckLineDoesntIntersect(bool IsA)
 	bool CheckOther = false;
 	FVector OtherA, OtherB;
 	if (IsA) {
-		if ((ActivePoints & 0b00001100) == 0b00001100) 
+		if ((SelectionState.ActivePoints & 0b00001100) == 0b00001100) 
 			CheckOther = true;
 		else 
 			return true;
-		OtherA = DivisorP1;
-		OtherB = DivisorP2;
+		OtherA = SelectionState.DivisorP1;
+		OtherB = SelectionState.DivisorP2;
 	}
 	else {
-		if ((ActivePoints & 0b00000011) == 0b00000011) 
+		if ((SelectionState.ActivePoints & 0b00000011) == 0b00000011) 
 			CheckOther = true;
 		else 
 			return true;
-		OtherA = DividendP1;
-		OtherB = DividendP2;
+		OtherA = SelectionState.DividendP1;
+		OtherB = SelectionState.DividendP2;
 	}
 
 	if (CheckOther) {
@@ -690,7 +650,7 @@ bool ADividedCharacter::CheckLineDoesntIntersect(bool IsA)
 
 void ADividedCharacter::Clear()
 {
-	SelectedPoints.Empty();
-	ActivePoints &= 0;
+	SelectionState.SelectedPoints.Empty();
+	SelectionState.ActivePoints &= 0;
 }
 
