@@ -93,28 +93,6 @@ uint32 GetKey(const Line& Line) {
 }
 
 
-uint64 Morton(uint32 x, uint32 y, uint32 z) {
-	x = (x | (x << 16)) & 0x030000FF;
-	x = (x | (x << 8)) & 0x0300F00F;
-	x = (x | (x << 4)) & 0x030C30C3;
-	x = (x | (x << 2)) & 0x09249249;
-
-	y = (y | (y << 16)) & 0x030000FF;
-	y = (y | (y << 8)) & 0x0300F00F;
-	y = (y | (y << 4)) & 0x030C30C3;
-	y = (y | (y << 2)) & 0x09249249;
-
-	z = (z | (z << 16)) & 0x030000FF;
-	z = (z | (z << 8)) & 0x0300F00F;
-	z = (z | (z << 4)) & 0x030C30C3;
-	z = (z | (z << 2)) & 0x09249249;
-
-	return x | (y << 1) | (z << 2);
-}
-
-uint64 GetKey(const FVector& Vec) {
-	return Morton(Vec.X, Vec.Y, Vec.Z);
-}
 
 void ADividedCharacter::Tick(float deltaTime)
 {
@@ -149,15 +127,14 @@ void ADividedCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	Text = FindComponentByClass<UTextRenderComponent>();
-	//Renderer = NewObject<URenderer>(this);
 }
 
 void ADividedCharacter::LockSolution()
 {
-	uint64 KeyA1 = GetKey(SelectionState.DividendP1);
-	uint64 KeyA2 = GetKey(SelectionState.DividendP2);
-	uint64 KeyB1 = GetKey(SelectionState.DivisorP1);
-	uint64 KeyB2 = GetKey(SelectionState.DivisorP2);
+	uint64 KeyA1 = DividedMathUtility::GetKey(SelectionState.DividendP1);
+	uint64 KeyA2 = DividedMathUtility::GetKey(SelectionState.DividendP2);
+	uint64 KeyB1 = DividedMathUtility::GetKey(SelectionState.DivisorP1);
+	uint64 KeyB2 = DividedMathUtility::GetKey(SelectionState.DivisorP2);
 	SelectionState.CompletedPoints.FindOrAdd(KeyA1) = SelectionState.DividendP1;
 	SelectionState.CompletedPoints.FindOrAdd(KeyA2) = SelectionState.DividendP2;
 	SelectionState.CompletedPoints.FindOrAdd(KeyB1) = SelectionState.DivisorP1;
@@ -269,11 +246,6 @@ float PointDistanceToLine(FVector Point, Line Line) {
 	return (Point - (Line.P1 + Projection)).Size();
 }
 
-
-const FVector GetIntersectPoint(Line& LineA, Line& LineB) {
-	FVector Result;
-	return Result;
-}
 
 FVector2D FVectorTo2D(const FVector& Vec, const Face& Face) {
 	FVector Center = Face.C;
@@ -502,8 +474,8 @@ void ADividedCharacter::HighLight(UStaticMeshComponent* MeshComponent, FVector H
 
 
 	for (Line& Line : FilteredLines) {
-		uint64 PointKey1 = GetKey(Line.P1);
-		uint64 PointKey2 = GetKey(Line.P2);
+		uint64 PointKey1 = DividedMathUtility::GetKey(Line.P1);
+		uint64 PointKey2 = DividedMathUtility::GetKey(Line.P2);
 		PointMap.FindOrAdd(PointKey1) = Line.P1;
 		PointMap.FindOrAdd(PointKey2) = Line.P2;
 	}
@@ -541,7 +513,7 @@ void ADividedCharacter::SelectA()
 	if (ClosestPDist >= MIN_DIST) {
 		return;
 	}
-	uint64 Key = GetKey(SelectionState.ClosestP);
+	uint64 Key = DividedMathUtility::GetKey(SelectionState.ClosestP);
 	if (SelectionState.SelectedPoints.Contains(Key) || SelectionState.CompletedPoints.Contains(Key)) {
 		return;
 	}
@@ -571,7 +543,7 @@ void ADividedCharacter::SelectB()
 	if (ClosestPDist >= MIN_DIST) {
 		return;
 	}
-	uint64 Key = GetKey(SelectionState.ClosestP);
+	uint64 Key = DividedMathUtility::GetKey(SelectionState.ClosestP);
 	if (SelectionState.SelectedPoints.Contains(Key) || SelectionState.CompletedPoints.Contains(Key)) {
 		return;
 	}
