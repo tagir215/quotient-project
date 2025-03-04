@@ -14,6 +14,9 @@ struct DIVIDED_API SelectionState
 	TArray<CompletedLine> CompletedLines;
 	int ToFinalizeCount = 0;
 
+	const float MIN_DIST = 100000;
+	float ClosestPDist = BIG_NUMBER;
+
 	uint8 ActivePoints = 0;
 	FVector DividendP1;
 	FVector DividendP2;

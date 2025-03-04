@@ -94,6 +94,19 @@ void DividedMathUtility::IntersectBetweenLines(FVector PA1, FVector PA2, FVector
 }
 
 
+FVector2D DividedMathUtility::FVectorTo2D(const FVector& Vec, const Face& Face)
+{
+	FVector Center = Face.C;
+	FVector ArbitaryPoint = Face.Lines[0].P1;
+	FVector Xline = Face.B - Face.B2;
+	FVector Yline = FVector::CrossProduct(Xline, Face.N);
+	Xline.Normalize();
+	Yline.Normalize();
+	float x = Xline.Dot(Vec);
+	float y = Yline.Dot(Vec);
+	return FVector2D(x, y);
+}
+
 uint64 DividedMathUtility::Morton(uint32 x, uint32 y, uint32 z) {
 	x = (x | (x << 16)) & 0x030000FF;
 	x = (x | (x << 8)) & 0x0300F00F;

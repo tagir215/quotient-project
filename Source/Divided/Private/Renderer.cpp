@@ -43,6 +43,10 @@ void URenderer::RenderSelectionState(const SelectionState& SelectionState, AChar
 	if ((SelectionState.ActivePoints & 0b00001100) == 0b00001100) {
 		DrawDebugLine(World, SelectionState.DivisorP1, SelectionState.DivisorP2, FColor::Blue, false, 0, 100, 3 * sB);
 	}
+
+	if (SelectionState.ClosestPDist < SelectionState.MIN_DIST) {
+		RenderSnappingPoint(SelectionState.ClosestP, Character);
+	}
 }
 
 void URenderer::RenderInspectedPoint(const FVector& P, ACharacter* Character)

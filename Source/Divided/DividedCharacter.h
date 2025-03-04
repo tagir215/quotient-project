@@ -8,6 +8,7 @@
 #include "Components/TextRenderComponent.h"
 #include "Public/SelectionState.h"
 #include "Public/Renderer.h"
+#include "Public/SelectionHandler.h"
 #include "DividedCharacter.generated.h"
 
 class UInputComponent;
@@ -98,8 +99,6 @@ protected:
 	/** Selects Divisor */
 	void SelectB();
 
-	bool CheckLineDoesntIntersect(bool IsA);
-
 	void Clear();
 
 protected:
@@ -120,13 +119,11 @@ public:
 private:
 
 	SelectionState SelectionState;
+	SelectionHandler SelectionHandler;
 
-
-
-	float ClosestPDist = BIG_NUMBER;
-	const float MIN_DIST = 100000;
 	bool BroadcastedDivisionEvent = false;
 
 	UTextRenderComponent* Text;
+
 };
 
