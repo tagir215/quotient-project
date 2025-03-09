@@ -14,7 +14,7 @@ public:
 	SelectionHandler();
 	~SelectionHandler();
 
-	void HandleInteract(SelectionState* SelectionState, UWorld* World, const FVector& HitLocation, TArray<Line>& Lines);
+	void HandleInteract(SelectionState* SelectionState, UWorld* World, const FVector& HitLocation, const FVector& HitNormal, TArray<Line>& Lines);
 
 	void SelectA(SelectionState* SelectionState, UWorld* World);
 	void SelectB(SelectionState* SelectionState, UWorld* World);

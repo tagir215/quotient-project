@@ -10,7 +10,8 @@ SelectionHandler::~SelectionHandler()
 {
 }
 
-void SelectionHandler::HandleInteract(SelectionState* SelectionState, UWorld* World, const FVector& HitLocation, TArray<Line>& Lines)
+void SelectionHandler::HandleInteract(SelectionState* SelectionState, UWorld* World, const FVector& HitLocation, 
+	const FVector& HitNormal, TArray<Line>& Lines)
 {
 
 	TMap<uint32, Face> FaceMap;
@@ -30,12 +31,14 @@ void SelectionHandler::HandleInteract(SelectionState* SelectionState, UWorld* Wo
 
 
 
-	float MinDist = BIG_NUMBER;
+	float ClosestNormal = -BIG_NUMBER;
 	Line ClosestLine;
 	for (int i = 0; i < Lines.Num(); ++i) {
 		float Dist = DividedMathUtility::PointDistanceToLine(HitLocation, Lines[i]);
-		if (Dist < MinDist) {
-			MinDist = Dist;
+		FVector Normal = Lines[i].N;
+		float dot = Normal.Dot(HitNormal);
+		if (dot > ClosestNormal) {
+			ClosestNormal = dot;
 			ClosestLine = Lines[i];
 		}
 	}
@@ -84,11 +87,13 @@ void SelectionHandler::HandleInteract(SelectionState* SelectionState, UWorld* Wo
 	}
 
 
+
 	for (Line& Line : FilteredLines) {
 		uint64 PointKey1 = DividedMathUtility::GetKey(Line.P1);
 		uint64 PointKey2 = DividedMathUtility::GetKey(Line.P2);
 		PointMap.FindOrAdd(PointKey1) = Line.P1;
 		PointMap.FindOrAdd(PointKey2) = Line.P2;
+		SelectionState->ActiveFaceLines.Add(Line);
 	}
 
 
@@ -189,9 +194,9 @@ bool SelectionHandler::CheckLineDoesntIntersect(bool IsA, SelectionState* Select
 
 	bool Intersects = false;
 	FVector IntersectPoint;
-	for (CompletedLine& line : SelectionState->CompletedLines) {
-		FVector LineA = SelectionState->CompletedPoints[line.P1];
-		FVector LineB = SelectionState->CompletedPoints[line.P2];
+	for (Line& Line : SelectionState->CompletedLines) {
+		FVector LineA = Line.P1;
+		FVector LineB = Line.P2;
 		DividedMathUtility::IntersectBetweenLines(TestLineA, TestLineB, LineA, LineB, &Intersects, &IntersectPoint);
 		if (Intersects) {
 			DrawDebugSphere(World, IntersectPoint, 5.0f, 10, FColor::Red, false, 40, 20);
@@ -323,17 +328,6 @@ void SelectionHandler::FilterLines(const Face& Face, TArray<Line>& FilteredLines
 		if (PositiveDot && NegativeDot) continue;
 
 		FilteredLines.Add(Line);
-
-		//DrawDebugLine(
-		//	GetWorld(),
-		//	Line.P1,
-		//	Line.P2,
-		//	Color,
-		//	false,           // Persistent (false means it disappears after the duration)
-		//	0.1f,            // Duration in seconds
-		//	0,               // Depth priority (0 = default)
-		//	2.0f             // Line thickness
-		//);
 	}
 }
 
@@ -347,8 +341,8 @@ void SelectionHandler::LockSolution(SelectionState* SelectionState)
 	SelectionState->CompletedPoints.FindOrAdd(KeyA2) = SelectionState->DividendP2;
 	SelectionState->CompletedPoints.FindOrAdd(KeyB1) = SelectionState->DivisorP1;
 	SelectionState->CompletedPoints.FindOrAdd(KeyB2) = SelectionState->DivisorP2;
-	SelectionState->CompletedLines.Add(CompletedLine(KeyA1, KeyA2));
-	SelectionState->CompletedLines.Add(CompletedLine(KeyB1, KeyB2));
+	SelectionState->CompletedLines.Add(Line(SelectionState->DividendP1, SelectionState->DividendP2));
+	SelectionState->CompletedLines.Add(Line(SelectionState->DivisorP1, SelectionState->DivisorP2));
 	SelectionState->ToFinalizeCount += 2;
 
 	Clear(SelectionState);
@@ -362,8 +356,8 @@ void SelectionHandler::FinalizeSolution(SelectionState* SelectionState)
 void SelectionHandler::ResetSolution(SelectionState* SelectionState)
 {
 	for (int i = 0; i < SelectionState->ToFinalizeCount; ++i) {
-		uint64 key1 = SelectionState->CompletedLines.Last().P1;
-		uint64 key2 = SelectionState->CompletedLines.Last().P2;
+		uint64 key1 = DividedMathUtility::GetKey(SelectionState->CompletedLines.Last().P1);
+		uint64 key2 = DividedMathUtility::GetKey(SelectionState->CompletedLines.Last().P2);
 		int Num = SelectionState->CompletedLines.Num();
 		SelectionState->CompletedLines.RemoveAt(Num - 1);
 		SelectionState->CompletedPoints.Remove(key1);

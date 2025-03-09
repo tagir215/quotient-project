@@ -62,11 +62,18 @@ void ADividedCharacter::Tick(float deltaTime)
 	}
 
 
-	for (const CompletedLine& completedLine : SelectionState.CompletedLines) {
-		FVector P1 = SelectionState.CompletedPoints[completedLine.P1];
-		FVector P2 = SelectionState.CompletedPoints[completedLine.P2];
-		DrawDebugLine(GetWorld(), P1, P2, FColor::FromHex("#808080"), false, 0, 10, 3);
+	for (const Line& CompletedLine : SelectionState.CompletedLines) {
+		FVector P1 = CompletedLine.P1;
+		FVector P2 = CompletedLine.P2;
+		Renderer->RenderLine(P1, P2, ELineType::COMPLETED, this);
 	}
+
+	for (const Line& activeLine : SelectionState.ActiveFaceLines) {
+		FVector P1 = activeLine.P1;
+		FVector P2 = activeLine.P2;
+		Renderer->RenderLine(P1, P2, ELineType::FACE_LINE, this);
+	}
+	SelectionState.ActiveFaceLines.Empty();
 }
 
 void ADividedCharacter::BeginPlay()
@@ -160,7 +167,7 @@ void ADividedCharacter::Look(const FInputActionValue& Value)
 }
 
 
-void ADividedCharacter::HighLight(UStaticMeshComponent* MeshComponent, FVector HitLocation)
+void ADividedCharacter::HighLight(UStaticMeshComponent* MeshComponent, FVector HitLocation, FVector HitNormal)
 {
 	Renderer->RenderInspectedPoint(HitLocation, this);
 
@@ -199,7 +206,7 @@ void ADividedCharacter::HighLight(UStaticMeshComponent* MeshComponent, FVector H
 		Lines.Add({ WorldLocation2, WorldLocation3, Normal });
 	}
 
-	SelectionHandler.HandleInteract(&SelectionState, GetWorld(), HitLocation, Lines);
+	SelectionHandler.HandleInteract(&SelectionState, GetWorld(), HitLocation, HitNormal, Lines);
 
 }
 

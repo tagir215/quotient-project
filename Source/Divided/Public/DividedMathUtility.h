@@ -9,6 +9,12 @@ struct Line {
 	FVector P2;
 	FVector N;
 	FVector T;
+	FVector HalfP;
+	Line() {};
+	Line(FVector P1, FVector P2, FVector Normal = FVector(0,0,0), FVector Tangent = FVector(0,0,0)) : 
+		P1(P1), P2(P2), N(Normal), T(Tangent) {
+		HalfP = (P1 + P2) * 0.5f;
+	}
 };
 
 struct Face {

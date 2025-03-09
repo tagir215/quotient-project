@@ -91,7 +91,7 @@ protected:
 
 	/** Check if pointing at something */
 	UFUNCTION(BlueprintCallable)
-	void HighLight(UStaticMeshComponent* MeshComponent, FVector HitLocation);
+	void HighLight(UStaticMeshComponent* MeshComponent, FVector HitLocation, FVector HitNormal);
 
 	/** Selects Divident */
 	void SelectA();

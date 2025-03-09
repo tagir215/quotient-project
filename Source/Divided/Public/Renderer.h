@@ -12,7 +12,9 @@ enum class ELineType : uint8 {
 	DIVIDEND,
 	DIVISOR,
 	COMPLETED,
-	ACTIVATOR
+	ACTIVATOR,
+	FACE_LINE,
+	GROUP_COMPLETED
 };
 
 /**
@@ -37,6 +39,10 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void RenderLine(const FVector& P1, const FVector& P2, ELineType type, ACharacter* Character);
 
+	void DrawText(const FString& String, const FVector& Pos, FColor Color, ACharacter* Character);
+
+	void DrawTextState(const SelectionState& SelectionState, ACharacter* Character);
+
 	void RenderSelectionState(const SelectionState& SelectionState, ACharacter* Character);
 
 	void RenderInspectedPoint(const FVector& P, ACharacter* Character);
@@ -45,5 +51,7 @@ public:
 
 private:
 	float GetDrawScale(const FVector& Point, ACharacter* Character);
+
+	TMap<uint64, AActor> TextRenderMap;
 
 };

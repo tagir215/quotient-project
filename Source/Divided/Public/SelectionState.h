@@ -1,17 +1,14 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "DividedMathUtility.h"
 
-struct CompletedLine {
-	uint64 P1;
-	uint64 P2;
-};
 
 struct DIVIDED_API SelectionState
 {
 	TMap<uint64, FVector> SelectedPoints;
 	TMap<uint64, FVector> CompletedPoints;
 
-	TArray<CompletedLine> CompletedLines;
+	TArray<Line> CompletedLines;
 	int ToFinalizeCount = 0;
 
 	const float MIN_DIST = 100000;
@@ -22,6 +19,7 @@ struct DIVIDED_API SelectionState
 	FVector DividendP2;
 	FVector DivisorP1;
 	FVector DivisorP2;
+	TArray<Line> ActiveFaceLines;
 
 	FVector ClosestP;
 };
