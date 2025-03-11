@@ -21,6 +21,7 @@ void SelectionHandler::HandleInteract(SelectionState* SelectionState, UWorld* Wo
 		Face.N = Line.N;
 		Line.T = Line.P2 - Line.P1;
 		Line.T.Normalize();
+		Line.ShouldBeDeleted = true;
 		Face.Lines.Add(Line);
 	}
 
@@ -40,9 +41,11 @@ void SelectionHandler::HandleInteract(SelectionState* SelectionState, UWorld* Wo
 		if (dot > ClosestNormal) {
 			ClosestNormal = dot;
 			ClosestLine = Lines[i];
+			ClosestLine.N = HitNormal;
 		}
 	}
 
+	SelectionState->ClosestNormal = ClosestLine.N;
 
 	uint64 key = DividedMathUtility::GetLineKey(ClosestLine);
 
@@ -91,9 +94,10 @@ void SelectionHandler::HandleInteract(SelectionState* SelectionState, UWorld* Wo
 	for (Line& Line : FilteredLines) {
 		uint64 PointKey1 = DividedMathUtility::GetKey(Line.P1);
 		uint64 PointKey2 = DividedMathUtility::GetKey(Line.P2);
+		Line.Type = ELineType::ACTIVE_FACE_LINE;
 		PointMap.FindOrAdd(PointKey1) = Line.P1;
 		PointMap.FindOrAdd(PointKey2) = Line.P2;
-		SelectionState->ActiveFaceLines.Add(Line);
+		SelectionState->Lines.Add(Line);
 	}
 
 
@@ -126,7 +130,7 @@ void SelectionHandler::SelectA(SelectionState* SelectionState, UWorld* World)
 		return;
 	}
 	uint64 Key = DividedMathUtility::GetKey(SelectionState->ClosestP);
-	if (SelectionState->SelectedPoints.Contains(Key) || SelectionState->CompletedPoints.Contains(Key)) {
+	if (SelectionState->Points.Contains(Key)) {
 		return;
 	}
 
@@ -141,13 +145,15 @@ void SelectionHandler::SelectA(SelectionState* SelectionState, UWorld* World)
 
 		SelectionState->ActivePoints |= (1 << 1);
 		SelectionState->DividendP2 = SelectionState->ClosestP;
+		SelectionState->Lines.Add(Line(SelectionState->DividendP1, SelectionState->DividendP2, 
+			ELineType::DIVIDEND, SelectionState->ClosestNormal));
 	}
 	else {
 		SelectionState->ActivePoints |= 1;
 		SelectionState->DividendP1 = SelectionState->ClosestP;
 	}
 
-	SelectionState->SelectedPoints.FindOrAdd(Key) = SelectionState->ClosestP;
+	SelectionState->Points.FindOrAdd(Key) = Point(SelectionState->ClosestP, EPointType::SELECTED);
 }
 
 void SelectionHandler::SelectB(SelectionState * SelectionState, UWorld* World)
@@ -156,7 +162,7 @@ void SelectionHandler::SelectB(SelectionState * SelectionState, UWorld* World)
 		return;
 	}
 	uint64 Key = DividedMathUtility::GetKey(SelectionState->ClosestP);
-	if (SelectionState->SelectedPoints.Contains(Key) || SelectionState->CompletedPoints.Contains(Key)) {
+	if (SelectionState->Points.Contains(Key)) {
 		return;
 	}
 
@@ -170,13 +176,15 @@ void SelectionHandler::SelectB(SelectionState * SelectionState, UWorld* World)
 
 		SelectionState->ActivePoints |= (1 << 3);
 		SelectionState->DivisorP2 = SelectionState->ClosestP;
+		SelectionState->Lines.Add(Line(SelectionState->DivisorP1, SelectionState->DivisorP2, 
+			ELineType::DIVISOR, SelectionState->ClosestNormal));
 	}
 	else {
 		SelectionState->ActivePoints |= (1 << 2);
 		SelectionState->DivisorP1 = SelectionState->ClosestP;
 	}
 
-	SelectionState->SelectedPoints.FindOrAdd(Key) = SelectionState->ClosestP;
+	SelectionState->Points.FindOrAdd(Key) = Point(SelectionState->ClosestP, EPointType::SELECTED);
 }
 
 bool SelectionHandler::CheckLineDoesntIntersect(bool IsA, SelectionState* SelectionState, UWorld* World)
@@ -194,7 +202,7 @@ bool SelectionHandler::CheckLineDoesntIntersect(bool IsA, SelectionState* Select
 
 	bool Intersects = false;
 	FVector IntersectPoint;
-	for (Line& Line : SelectionState->CompletedLines) {
+	for (Line& Line : SelectionState->Lines) {
 		FVector LineA = Line.P1;
 		FVector LineB = Line.P2;
 		DividedMathUtility::IntersectBetweenLines(TestLineA, TestLineB, LineA, LineB, &Intersects, &IntersectPoint);
@@ -203,32 +211,32 @@ bool SelectionHandler::CheckLineDoesntIntersect(bool IsA, SelectionState* Select
 			return false;
 		}
 	}
-	bool CheckOther = false;
-	FVector OtherA, OtherB;
-	if (IsA) {
-		if ((SelectionState->ActivePoints & 0b00001100) == 0b00001100) 
-			CheckOther = true;
-		else 
-			return true;
-		OtherA = SelectionState->DivisorP1;
-		OtherB = SelectionState->DivisorP2;
-	}
-	else {
-		if ((SelectionState->ActivePoints & 0b00000011) == 0b00000011) 
-			CheckOther = true;
-		else 
-			return true;
-		OtherA = SelectionState->DividendP1;
-		OtherB = SelectionState->DividendP2;
-	}
+	//bool CheckOther = false;
+	//FVector OtherA, OtherB;
+	//if (IsA) {
+	//	if ((SelectionState->ActivePoints & 0b00001100) == 0b00001100) 
+	//		CheckOther = true;
+	//	else 
+	//		return true;
+	//	OtherA = SelectionState->DivisorP1;
+	//	OtherB = SelectionState->DivisorP2;
+	//}
+	//else {
+	//	if ((SelectionState->ActivePoints & 0b00000011) == 0b00000011) 
+	//		CheckOther = true;
+	//	else 
+	//		return true;
+	//	OtherA = SelectionState->DividendP1;
+	//	OtherB = SelectionState->DividendP2;
+	//}
 
-	if (CheckOther) {
-		DividedMathUtility::IntersectBetweenLines(TestLineA, TestLineB, OtherA, OtherB, &Intersects, &IntersectPoint);
-		if (Intersects) {
-			DrawDebugSphere(World, IntersectPoint, 5.0f, 10, FColor::Red, false, 40, 20);
-			return false;
-		}
-	}
+	//if (CheckOther) {
+	//	DividedMathUtility::IntersectBetweenLines(TestLineA, TestLineB, OtherA, OtherB, &Intersects, &IntersectPoint);
+	//	if (Intersects) {
+	//		DrawDebugSphere(World, IntersectPoint, 5.0f, 10, FColor::Red, false, 40, 20);
+	//		return false;
+	//	}
+	//}
 	return true;
 }
 
@@ -337,12 +345,15 @@ void SelectionHandler::LockSolution(SelectionState* SelectionState)
 	uint64 KeyA2 = DividedMathUtility::GetKey(SelectionState->DividendP2);
 	uint64 KeyB1 = DividedMathUtility::GetKey(SelectionState->DivisorP1);
 	uint64 KeyB2 = DividedMathUtility::GetKey(SelectionState->DivisorP2);
-	SelectionState->CompletedPoints.FindOrAdd(KeyA1) = SelectionState->DividendP1;
-	SelectionState->CompletedPoints.FindOrAdd(KeyA2) = SelectionState->DividendP2;
-	SelectionState->CompletedPoints.FindOrAdd(KeyB1) = SelectionState->DivisorP1;
-	SelectionState->CompletedPoints.FindOrAdd(KeyB2) = SelectionState->DivisorP2;
-	SelectionState->CompletedLines.Add(Line(SelectionState->DividendP1, SelectionState->DividendP2));
-	SelectionState->CompletedLines.Add(Line(SelectionState->DivisorP1, SelectionState->DivisorP2));
+	SelectionState->Points.FindOrAdd(KeyA1) = Point(SelectionState->DividendP1, EPointType::COMPLETED);
+	SelectionState->Points.FindOrAdd(KeyA2) = Point(SelectionState->DividendP2, EPointType::COMPLETED);
+	SelectionState->Points.FindOrAdd(KeyB1) = Point(SelectionState->DivisorP1, EPointType::COMPLETED);
+	SelectionState->Points.FindOrAdd(KeyB2) = Point(SelectionState->DivisorP2, EPointType::COMPLETED);
+	for (Line& Line : SelectionState->Lines) {
+		if (Line.Type == ELineType::DIVIDEND || Line.Type == ELineType::DIVISOR) {
+			Line.Type = ELineType::COMPLETED;
+		}
+	}
 	SelectionState->ToFinalizeCount += 2;
 
 	Clear(SelectionState);
@@ -356,18 +367,58 @@ void SelectionHandler::FinalizeSolution(SelectionState* SelectionState)
 void SelectionHandler::ResetSolution(SelectionState* SelectionState)
 {
 	for (int i = 0; i < SelectionState->ToFinalizeCount; ++i) {
-		uint64 key1 = DividedMathUtility::GetKey(SelectionState->CompletedLines.Last().P1);
-		uint64 key2 = DividedMathUtility::GetKey(SelectionState->CompletedLines.Last().P2);
-		int Num = SelectionState->CompletedLines.Num();
-		SelectionState->CompletedLines.RemoveAt(Num - 1);
-		SelectionState->CompletedPoints.Remove(key1);
-		SelectionState->CompletedPoints.Remove(key2);
+		int Num = SelectionState->Lines.Num();
+		Line& Line = SelectionState->Lines[Num - i - 1];
+		uint64 key1 = DividedMathUtility::GetKey(Line.P1);
+		uint64 key2 = DividedMathUtility::GetKey(Line.P2);
+		Line.ShouldBeDeleted = true;
+		SelectionState->Points.Remove(key1);
+		SelectionState->Points.Remove(key2);
 	}
 	SelectionState->ToFinalizeCount = 0;
 }
 
+void SelectionHandler::DeleteLines(SelectionState* SelectionState)
+{
+	const int Num = SelectionState->Lines.Num();
+	for (int i = 0; i < Num; ++i) {
+		Line& Line = SelectionState->Lines[Num - 1 - i];
+		if (Line.ShouldBeDeleted || Line.Type == ELineType::FACE_LINE || Line.Type == ELineType::ACTIVE_FACE_LINE) {
+			uint64 Key1 = DividedMathUtility::GetKey(Line.P1);
+			uint64 Key2 = DividedMathUtility::GetKey(Line.P2);
+			if(SelectionState->Points.Contains(Key1))
+				SelectionState->Points.FindAndRemoveChecked(Key1);
+			if(SelectionState->Points.Contains(Key2))
+				SelectionState->Points.FindAndRemoveChecked(Key2);
+			SelectionState->Lines.RemoveAt(Num - 1 - i);
+		}
+	}
+
+}
+
 void SelectionHandler::Clear(SelectionState* SelectionState)
 {
-	SelectionState->SelectedPoints.Empty();
+	// remove points
+	TArray<uint64>PointsToRemove;
+	for (auto& Pair : SelectionState->Points) {
+		Point& P = Pair.Value;
+		if (P.Type == EPointType::SELECTED) {
+			PointsToRemove.Add(Pair.Key);
+		}
+	}
+	for (auto Key : PointsToRemove) {
+		SelectionState->Points.FindAndRemoveChecked(Key);
+	}
+
+
+	// remove lines
+	const int Num = SelectionState->Lines.Num();
+	for (Line& Line : SelectionState->Lines) {
+		if (Line.Type == ELineType::DIVIDEND || Line.Type == ELineType::DIVISOR) {
+			Line.ShouldBeDeleted = true;
+		}
+	}
+
+	// undo selection
 	SelectionState->ActivePoints &= 0;
 }

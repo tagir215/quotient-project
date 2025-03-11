@@ -4,17 +4,53 @@
 
 #include "CoreMinimal.h"
 
+UENUM(BlueprintType)
+enum class ELineType : uint8 {
+	DIVIDEND,
+	DIVISOR,
+	COMPLETED,
+	ACTIVATOR,
+	FACE_LINE,
+	ACTIVE_FACE_LINE,
+	GROUP_COMPLETED
+};
+
+static uint64 CurrentLineId = 0;
+
 struct Line {
 	FVector P1;
 	FVector P2;
 	FVector N;
 	FVector T;
 	FVector HalfP;
+	ELineType Type;
+	float L;
+	uint64 Id;
+	bool ShouldBeDeleted = false;
+
 	Line() {};
-	Line(FVector P1, FVector P2, FVector Normal = FVector(0,0,0), FVector Tangent = FVector(0,0,0)) : 
-		P1(P1), P2(P2), N(Normal), T(Tangent) {
+	Line(FVector P1, FVector P2, ELineType Type, FVector Normal = FVector(0,0,0), FVector Tangent = FVector(0,0,0)) : 
+		P1(P1), P2(P2), N(Normal), T(Tangent) , Type(Type) {
 		HalfP = (P1 + P2) * 0.5f;
+		L = FVector::Dist(P1, P2);
+		T = P2 - P1;
+		T.Normalize();
+		Id = CurrentLineId++;
 	}
+};
+
+enum class EPointType : uint8{
+	COMPLETED,
+	SELECTED,
+	ACTIVE,
+};
+
+struct Point {
+	EPointType Type;
+	FVector Position;
+	Point() {};
+	Point(FVector Pos, EPointType Type) : Position(Pos), Type(Type){}
+	bool ShouldBeDeleted;
 };
 
 struct Face {
@@ -54,6 +90,7 @@ struct Face {
 		B2 = Bottom2nd;
 	}
 };
+
 
 /**
  * 

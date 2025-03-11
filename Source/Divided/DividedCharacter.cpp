@@ -62,18 +62,9 @@ void ADividedCharacter::Tick(float deltaTime)
 	}
 
 
-	for (const Line& CompletedLine : SelectionState.CompletedLines) {
-		FVector P1 = CompletedLine.P1;
-		FVector P2 = CompletedLine.P2;
-		Renderer->RenderLine(P1, P2, ELineType::COMPLETED, this);
-	}
+	Renderer->RenderAllLines(SelectionState.Lines, this);
 
-	for (const Line& activeLine : SelectionState.ActiveFaceLines) {
-		FVector P1 = activeLine.P1;
-		FVector P2 = activeLine.P2;
-		Renderer->RenderLine(P1, P2, ELineType::FACE_LINE, this);
-	}
-	SelectionState.ActiveFaceLines.Empty();
+	SelectionHandler.DeleteLines(&SelectionState);
 }
 
 void ADividedCharacter::BeginPlay()
@@ -201,10 +192,11 @@ void ADividedCharacter::HighLight(UStaticMeshComponent* MeshComponent, FVector H
 		FVector Dir2 = WorldLocation3 - WorldLocation2;
 		FVector Normal = FVector::CrossProduct(Dir2, Dir1).GetSafeNormal();
 
-		Lines.Add({ WorldLocation1, WorldLocation2, Normal });
-		Lines.Add({ WorldLocation1, WorldLocation3, Normal });
-		Lines.Add({ WorldLocation2, WorldLocation3, Normal });
+		Lines.Add({ WorldLocation1, WorldLocation2, ELineType::FACE_LINE, Normal });
+		Lines.Add({ WorldLocation1, WorldLocation3, ELineType::FACE_LINE, Normal });
+		Lines.Add({ WorldLocation2, WorldLocation3, ELineType::FACE_LINE, Normal });
 	}
+
 
 	SelectionHandler.HandleInteract(&SelectionState, GetWorld(), HitLocation, HitNormal, Lines);
 

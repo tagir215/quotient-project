@@ -23,6 +23,7 @@ public:
 	void Clear(SelectionState* SelectionState);
 	void FinalizeSolution(SelectionState* SelectionState);
 	void ResetSolution(SelectionState* SelectionState);
+	void DeleteLines(SelectionState* SelectionState);
 
 private:
 

@@ -4,18 +4,11 @@
 
 #include "CoreMinimal.h"
 #include "SelectionState.h"
+#include "DividedMathUtility.h"
 #include "GameFramework/Character.h"
+#include "MyTextRenderActor.h"
 #include "Renderer.generated.h"
 
-UENUM(BlueprintType)
-enum class ELineType : uint8 {
-	DIVIDEND,
-	DIVISOR,
-	COMPLETED,
-	ACTIVATOR,
-	FACE_LINE,
-	GROUP_COMPLETED
-};
 
 /**
  *
@@ -39,6 +32,8 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void RenderLine(const FVector& P1, const FVector& P2, ELineType type, ACharacter* Character);
 
+	void RenderAllLines(const TArray<Line>& Lines, ACharacter* Character);
+
 	void DrawText(const FString& String, const FVector& Pos, FColor Color, ACharacter* Character);
 
 	void DrawTextState(const SelectionState& SelectionState, ACharacter* Character);
@@ -52,6 +47,6 @@ public:
 private:
 	float GetDrawScale(const FVector& Point, ACharacter* Character);
 
-	TMap<uint64, AActor> TextRenderMap;
+	TMap<uint64, AMyTextRenderActor*> TextRenderMap;
 
 };
