@@ -145,8 +145,9 @@ void SelectionHandler::SelectA(SelectionState* SelectionState, UWorld* World)
 
 		SelectionState->ActivePoints |= (1 << 1);
 		SelectionState->DividendP2 = SelectionState->ClosestP;
-		SelectionState->Lines.Add(Line(SelectionState->DividendP1, SelectionState->DividendP2, 
-			ELineType::DIVIDEND, SelectionState->ClosestNormal));
+		Line Line(SelectionState->DividendP1, SelectionState->DividendP2, ELineType::DIVIDEND, SelectionState->ClosestNormal);
+		Line.PuzzleP = SelectionState->CurrentProblemP;
+		SelectionState->Lines.Add(Line);
 	}
 	else {
 		SelectionState->ActivePoints |= 1;
@@ -176,8 +177,9 @@ void SelectionHandler::SelectB(SelectionState * SelectionState, UWorld* World)
 
 		SelectionState->ActivePoints |= (1 << 3);
 		SelectionState->DivisorP2 = SelectionState->ClosestP;
-		SelectionState->Lines.Add(Line(SelectionState->DivisorP1, SelectionState->DivisorP2, 
-			ELineType::DIVISOR, SelectionState->ClosestNormal));
+		Line Line(SelectionState->DivisorP1, SelectionState->DivisorP2, ELineType::DIVISOR, SelectionState->ClosestNormal);
+		Line.PuzzleP = SelectionState->CurrentProblemP;
+		SelectionState->Lines.Add(Line);
 	}
 	else {
 		SelectionState->ActivePoints |= (1 << 2);
@@ -211,32 +213,7 @@ bool SelectionHandler::CheckLineDoesntIntersect(bool IsA, SelectionState* Select
 			return false;
 		}
 	}
-	//bool CheckOther = false;
-	//FVector OtherA, OtherB;
-	//if (IsA) {
-	//	if ((SelectionState->ActivePoints & 0b00001100) == 0b00001100) 
-	//		CheckOther = true;
-	//	else 
-	//		return true;
-	//	OtherA = SelectionState->DivisorP1;
-	//	OtherB = SelectionState->DivisorP2;
-	//}
-	//else {
-	//	if ((SelectionState->ActivePoints & 0b00000011) == 0b00000011) 
-	//		CheckOther = true;
-	//	else 
-	//		return true;
-	//	OtherA = SelectionState->DividendP1;
-	//	OtherB = SelectionState->DividendP2;
-	//}
 
-	//if (CheckOther) {
-	//	DividedMathUtility::IntersectBetweenLines(TestLineA, TestLineB, OtherA, OtherB, &Intersects, &IntersectPoint);
-	//	if (Intersects) {
-	//		DrawDebugSphere(World, IntersectPoint, 5.0f, 10, FColor::Red, false, 40, 20);
-	//		return false;
-	//	}
-	//}
 	return true;
 }
 
@@ -351,6 +328,7 @@ void SelectionHandler::LockSolution(SelectionState* SelectionState)
 	SelectionState->Points.FindOrAdd(KeyB2) = Point(SelectionState->DivisorP2, EPointType::COMPLETED);
 	for (Line& Line : SelectionState->Lines) {
 		if (Line.Type == ELineType::DIVIDEND || Line.Type == ELineType::DIVISOR) {
+			Line.PreviousType = Line.Type;
 			Line.Type = ELineType::COMPLETED;
 		}
 	}
@@ -386,11 +364,14 @@ void SelectionHandler::DeleteLines(SelectionState* SelectionState)
 		if (Line.ShouldBeDeleted || Line.Type == ELineType::FACE_LINE || Line.Type == ELineType::ACTIVE_FACE_LINE) {
 			uint64 Key1 = DividedMathUtility::GetKey(Line.P1);
 			uint64 Key2 = DividedMathUtility::GetKey(Line.P2);
-			if(SelectionState->Points.Contains(Key1))
-				SelectionState->Points.FindAndRemoveChecked(Key1);
-			if(SelectionState->Points.Contains(Key2))
-				SelectionState->Points.FindAndRemoveChecked(Key2);
 			SelectionState->Lines.RemoveAt(Num - 1 - i);
+
+			if (Line.Type != ELineType::FACE_LINE && Line.Type != ELineType::ACTIVE_FACE_LINE) {
+				if (SelectionState->Points.Contains(Key1))
+					SelectionState->Points.FindAndRemoveChecked(Key1);
+				if (SelectionState->Points.Contains(Key2))
+					SelectionState->Points.FindAndRemoveChecked(Key2);
+			}
 		}
 	}
 

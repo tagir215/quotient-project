@@ -21,10 +21,11 @@ void DividedMathUtility::IntersectBetweenLines(FVector PA1, FVector PA2, FVector
 	DirA.Normalize();
 	DirB.Normalize();
 
-	float DetY = DirA.X * (- DirB.Y) - (-DirB.X) * DirA.Y;
-	float DetZ = DirA.X * (- DirB.Z) - (-DirB.X) * DirA.Z;
+	float DetYZ = DirA.Y * (- DirB.Z) - (- DirB.Y) * DirA.Z;
+	float DetXY = DirA.X * (- DirB.Y) - (- DirB.X) * DirA.Y;
+	float DetXZ = DirA.X * (- DirB.Z) - (- DirB.X) * DirA.Z;
 
-	if (FMath::IsNearlyZero(DetY) && FMath::IsNearlyZero(DetZ)) {
+	if (FMath::IsNearlyZero(DetYZ) && FMath::IsNearlyZero(DetXY) && FMath::IsNearlyZero(DetXZ)) {
 		// check that line doesn't surround the other line
 		FVector BToA = PA1 - PB1;
 		FVector BToA2 = PA2 - PB1;

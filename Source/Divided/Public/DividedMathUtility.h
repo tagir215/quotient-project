@@ -6,6 +6,7 @@
 
 UENUM(BlueprintType)
 enum class ELineType : uint8 {
+	NONE,
 	DIVIDEND,
 	DIVISOR,
 	COMPLETED,
@@ -24,9 +25,11 @@ struct Line {
 	FVector T;
 	FVector HalfP;
 	ELineType Type;
+	ELineType PreviousType = ELineType::NONE;
 	float L;
 	uint64 Id;
 	bool ShouldBeDeleted = false;
+	FVector PuzzleP;
 
 	Line() {};
 	Line(FVector P1, FVector P2, ELineType Type, FVector Normal = FVector(0,0,0), FVector Tangent = FVector(0,0,0)) : 

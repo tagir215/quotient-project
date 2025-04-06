@@ -60,6 +60,7 @@ class ADividedCharacter : public ACharacter
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
 	class UInputAction* ClearAction;
+
 	
 public:
 	ADividedCharacter();
@@ -81,6 +82,10 @@ public:
 
 	UPROPERTY()
 	FOnDivision OnDivision;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "State")
+	FVector CurrentProblemPosition;
+
 
 protected:
 	/** Called for movement input */

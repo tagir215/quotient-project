@@ -44,6 +44,8 @@ void ADividedCharacter::Tick(float deltaTime)
 {
 	Super::Tick(deltaTime);
 
+	SelectionState.CurrentProblemP = CurrentProblemPosition;
+
 	Renderer->RenderSelectionState(SelectionState, this);
 
 	if ((SelectionState.ActivePoints & 0b00001111) == 0b00001111) {
@@ -71,6 +73,7 @@ void ADividedCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	Text = FindComponentByClass<UTextRenderComponent>();
+	Renderer->Init(this);
 }
 
 void ADividedCharacter::LockSolution()
@@ -191,7 +194,7 @@ void ADividedCharacter::HighLight(UStaticMeshComponent* MeshComponent, FVector H
 		FVector Dir1 = WorldLocation2 - WorldLocation1;
 		FVector Dir2 = WorldLocation3 - WorldLocation2;
 		FVector Normal = FVector::CrossProduct(Dir2, Dir1).GetSafeNormal();
-
+		
 		Lines.Add({ WorldLocation1, WorldLocation2, ELineType::FACE_LINE, Normal });
 		Lines.Add({ WorldLocation1, WorldLocation3, ELineType::FACE_LINE, Normal });
 		Lines.Add({ WorldLocation2, WorldLocation3, ELineType::FACE_LINE, Normal });
