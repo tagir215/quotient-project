@@ -164,11 +164,13 @@ void URenderer::RenderAllLines(const TArray<Line>& Lines, ACharacter* Character)
 
 void URenderer::RenderConnectingLine(const Line& Line, ACharacter* Character, ELineType LineType)
 {
-	const float DistBetweenPoints = 40;
-	const float RayHeight = 200;
+	const float DistBetweenPoints = 70;
+	const float RayHeight = 5;
 	FVector LineP = Line.P1.Z < Line.P2.Z ? Line.P1 : Line.P2;
 	float Dist = FVector::Distance(LineP, Line.PuzzleP);
 	int PointCount = Dist / DistBetweenPoints;
+	const float Margin = 10;
+	const float thickness = 0.9f;
 
 	FColor Color = FColor::White;
 
@@ -178,7 +180,8 @@ void URenderer::RenderConnectingLine(const Line& Line, ACharacter* Character, EL
 	for (int i = 0; i < 300; ++i) {
 		FVector Dir3D = Line.PuzzleP - LastStartPoint;
 		FVector Dir = FVector(Dir3D.X, Dir3D.Y, 0);
-		if (Dir.Length() < 100) {
+		if (Dir.Length() < 120) {
+			DrawDebugLine(Character->GetWorld(), LastStartPoint, Line.PuzzleP, Color, false, 0, thickness);
 			break;
 		}
 		Dir.Normalize();
@@ -190,27 +193,30 @@ void URenderer::RenderConnectingLine(const Line& Line, ACharacter* Character, EL
 		else {
 			Dir = FVector(0, Dir.Y / absY, 0);
 		}
-		FVector NextStartPoint = LastStartPoint + Dir * DistBetweenPoints + FVector(0, 0, RayHeight);
+
+		FVector NextStartPoint = LastStartPoint + Dir * DistBetweenPoints + FVector(0, 0, LastStartPoint.Z + RayHeight);
+		if (i == 0) {
+			NextStartPoint = LineP + Line.N * Margin + FVector(0, 0, LastStartPoint.Z + RayHeight);
+		}
 		const float RayDepth = -100000;
-		FVector NextEndPoint = LastStartPoint + Dir * DistBetweenPoints + FVector(0, 0, RayDepth);
+		FVector NextEndPoint = NextStartPoint + FVector(0,0,RayDepth);
 
 		FHitResult HitResult;
 		Character->GetWorld()->LineTraceSingleByChannel(HitResult, NextStartPoint, NextEndPoint, ECollisionChannel::ECC_Visibility);
 
 		if (i == 0) {
-			const float thickness = 0.9f;
-			const float Margin = 0.01f;
 			Dir = Line.N;
-			DrawDebugLine(Character->GetWorld(), LineP + Dir * Margin, HitResult.ImpactPoint, Color, false, 0, thickness);
+			DrawDebugLine(Character->GetWorld(), LineP, HitResult.ImpactPoint, Color, false, 0, thickness);
 
-			LastStartPoint = LineP + Dir * Margin;
+			LastStartPoint = HitResult.ImpactPoint;
 		}
 		else {
-			const float radius = 1.2f;
+			//const float radius = 1.2f;
 			const int segments = 10;
-			DrawDebugSphere(Character->GetWorld(), HitResult.ImpactPoint, radius, segments, Color);
+			DrawDebugLine(Character->GetWorld(), HitResult.ImpactPoint, LastStartPoint, Color, false, 0, thickness);
+			//DrawDebugSphere(Character->GetWorld(), HitResult.ImpactPoint, radius, segments, Color);
 
-			LastStartPoint = NextStartPoint;
+			LastStartPoint = HitResult.ImpactPoint;
 		}
 
 	}
