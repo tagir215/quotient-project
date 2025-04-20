@@ -52,6 +52,8 @@ public:
 
 	void RenderAllLines(const TArray<Line>& Lines, ACharacter* Character);
 
+	void RenderConnectingLine(const Line& Line, ACharacter* Character, ELineType LineType);
+
 	void DrawText(const FString& String, const FVector& Pos, FColor Color, ACharacter* Character);
 
 	void DrawTextState(const SelectionState& SelectionState, ACharacter* Character);

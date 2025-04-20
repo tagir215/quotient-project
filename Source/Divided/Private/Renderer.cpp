@@ -107,15 +107,13 @@ void URenderer::RenderTriangle(const FVector& P1, const FVector& P2, const FVect
 		TimelineCallback.BindUFunction(Triangle, FName("UpdateMaterialOpacity"));
 		Triangle->Timeline.AddInterpFloat(Curve, TimelineCallback);
 		Triangle->Timeline.SetLooping(true);
-		Triangle->Timeline.Play();
 
 		Triangle->Mesh = Mesh;
 		Triangle->Material = Material;
 	}
 	else {
-		ATriangle* Triangle = TriangleMap[LineId];
-		if(Triangle)
-			Triangle->Timeline.TickTimeline(Character->GetWorld()->GetDeltaSeconds());
+		ATriangle* Triangle = TriangleMap.FindChecked(LineId);
+		Triangle->Timeline.TickTimeline(Character->GetWorld()->GetDeltaSeconds());
 	}
 
 
@@ -130,10 +128,14 @@ void URenderer::RenderAllLines(const TArray<Line>& Lines, ACharacter* Character)
 	for (const Line& Line : Lines) {
 		FVector P1 = Line.P1 + Line.N;
 		FVector P2 = Line.P2 + Line.N;
-		if (Line.Type == ELineType::DIVIDEND || Line.Type == ELineType::DIVISOR)
-			RenderTriangle(P1, P2, Line.PuzzleP, Line.Id, Line.Type, Character);
-		else if (Line.PreviousType == ELineType::DIVIDEND || Line.PreviousType == ELineType::DIVISOR)
-			RenderTriangle(P1, P2, Line.PuzzleP, Line.Id, Line.PreviousType, Character);
+		if (Line.Type == ELineType::DIVIDEND || Line.Type == ELineType::DIVISOR) {
+			//RenderTriangle(P1, P2, Line.PuzzleP, Line.Id, Line.Type, Character);
+			RenderConnectingLine(Line, Character, Line.Type);
+		}
+		else if (Line.PreviousType == ELineType::DIVIDEND || Line.PreviousType == ELineType::DIVISOR) {
+			//RenderTriangle(P1, P2, Line.PuzzleP, Line.Id, Line.PreviousType, Character);
+			RenderConnectingLine(Line, Character, Line.PreviousType);
+		}
 
 		RenderLine(P1, P2, Line.Type, Character, Line.PreviousType);
 
@@ -160,6 +162,60 @@ void URenderer::RenderAllLines(const TArray<Line>& Lines, ACharacter* Character)
 	}
 }
 
+void URenderer::RenderConnectingLine(const Line& Line, ACharacter* Character, ELineType LineType)
+{
+	const float DistBetweenPoints = 40;
+	const float RayHeight = 200;
+	FVector LineP = Line.P1.Z < Line.P2.Z ? Line.P1 : Line.P2;
+	float Dist = FVector::Distance(LineP, Line.PuzzleP);
+	int PointCount = Dist / DistBetweenPoints;
+
+	FColor Color = FColor::White;
+
+	const int PointOffset = 11;
+	FVector LastStartPoint = LineP;
+
+	for (int i = 0; i < 300; ++i) {
+		FVector Dir3D = Line.PuzzleP - LastStartPoint;
+		FVector Dir = FVector(Dir3D.X, Dir3D.Y, 0);
+		if (Dir.Length() < 100) {
+			break;
+		}
+		Dir.Normalize();
+		float absX = FMath::Abs(Dir.X);
+		float absY = FMath::Abs(Dir.Y);
+		if (absX > absY) {
+			Dir = FVector(Dir.X / absX, 0, 0);
+		}
+		else {
+			Dir = FVector(0, Dir.Y / absY, 0);
+		}
+		FVector NextStartPoint = LastStartPoint + Dir * DistBetweenPoints + FVector(0, 0, RayHeight);
+		const float RayDepth = -100000;
+		FVector NextEndPoint = LastStartPoint + Dir * DistBetweenPoints + FVector(0, 0, RayDepth);
+
+		FHitResult HitResult;
+		Character->GetWorld()->LineTraceSingleByChannel(HitResult, NextStartPoint, NextEndPoint, ECollisionChannel::ECC_Visibility);
+
+		if (i == 0) {
+			const float thickness = 0.9f;
+			const float Margin = 0.01f;
+			Dir = Line.N;
+			DrawDebugLine(Character->GetWorld(), LineP + Dir * Margin, HitResult.ImpactPoint, Color, false, 0, thickness);
+
+			LastStartPoint = LineP + Dir * Margin;
+		}
+		else {
+			const float radius = 1.2f;
+			const int segments = 10;
+			DrawDebugSphere(Character->GetWorld(), HitResult.ImpactPoint, radius, segments, Color);
+
+			LastStartPoint = NextStartPoint;
+		}
+
+	}
+}
+
 void URenderer::DrawText(const FString& String, const FVector& Pos, FColor Color, ACharacter* Character)
 {
 	FVector2D TextPos;
@@ -179,7 +235,7 @@ void URenderer::DrawTextState(const SelectionState& SelectionState, ACharacter* 
 void URenderer::RenderSelectionState(const SelectionState& SelectionState, ACharacter* Character)
 {
 	UWorld* World = Character->GetWorld();
-	float r = 8;
+	const float r = 8;
 	float sp1 = GetDrawScale(SelectionState.DividendP1, Character);
 	float sp2 = GetDrawScale(SelectionState.DividendP2, Character);
 

@@ -23,6 +23,7 @@ void UGateComponent::Open(float Dividend, float Divisor)
 
 void UGateComponent::BeginPlay()
 {
+	Super::BeginPlay();
 	SphereRadius = 20000;
 	ADividedCharacter* Character = (ADividedCharacter*)UGameplayStatics::GetPlayerCharacter(this, 0);
 	Character->OnDivision.AddUniqueDynamic(this, &UGateComponent::Open);

@@ -73,7 +73,6 @@ void ADividedCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	Text = FindComponentByClass<UTextRenderComponent>();
-	Renderer->Init(this);
 }
 
 void ADividedCharacter::LockSolution()
