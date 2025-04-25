@@ -9,20 +9,18 @@
 #include "MyTextRenderActor.h"
 #include "ProceduralMeshComponent.h"
 #include "Components/TimelineComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Renderer.generated.h"
 
 UCLASS()
-class ATriangle : public AActor {
+class ALine : public AActor {
 	GENERATED_BODY()
 
 public:
-	UProceduralMeshComponent* Mesh;
+	UStaticMeshComponent* Mesh;
 	UMaterialInstanceDynamic* Material;
-	FTimeline Timeline;
-
-	UFUNCTION()
-	void UpdateMaterialOpacity(float Value);
+	AMyTextRenderActor* Text;
 };
 
 /**
@@ -43,20 +41,26 @@ public:
 	float MaxScalorDistance = 1000;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Design")
-	UMaterialInterface* TriangleMaterial;
+	UStaticMesh* LineMesh;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Design")
+	UMaterialInterface* LineMaterial;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Design")
+	UMaterialInterface* ActivatorMaterial;
 
 
 	UFUNCTION(BlueprintCallable)
 	void RenderLine(const FVector& P1, const FVector& P2, ELineType Type, ACharacter* Character, ELineType PrevType = ELineType::NONE);
-	void RenderTriangle(const FVector& P1, const FVector& P2, const FVector& P3, uint64 LineId, ELineType type, ACharacter* Character);
+
+	void UpdateALines(const Line& Line, ACharacter* Character);
+	ALine* CreateALine(const FVector& P1, const FVector& P2, ELineType Type, ACharacter* Character);
 
 	void RenderAllLines(const TArray<Line>& Lines, ACharacter* Character);
 
-	void RenderConnectingLine(const Line& Line, ACharacter* Character, ELineType LineType);
+	void CreateConnectingLines(const Line& Line, ACharacter* Character, ELineType LineType);
 
 	void DrawText(const FString& String, const FVector& Pos, FColor Color, ACharacter* Character);
-
-	void DrawTextState(const SelectionState& SelectionState, ACharacter* Character);
 
 	void RenderSelectionState(const SelectionState& SelectionState, ACharacter* Character);
 
@@ -70,12 +74,7 @@ public:
 private:
 	float GetDrawScale(const FVector& Point, ACharacter* Character);
 
-	TMap<uint64, AMyTextRenderActor*> TextRenderMap;
-
-
-	TMap<uint64, ATriangle*> TriangleMap;
-
-
+	TMap<uint64, TArray<ALine*>> LineMap;
 	
 };
 

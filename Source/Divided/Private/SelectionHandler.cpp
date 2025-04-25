@@ -344,14 +344,17 @@ void SelectionHandler::FinalizeSolution(SelectionState* SelectionState)
 
 void SelectionHandler::ResetSolution(SelectionState* SelectionState)
 {
-	for (int i = 0; i < SelectionState->ToFinalizeCount; ++i) {
-		int Num = SelectionState->Lines.Num();
-		Line& Line = SelectionState->Lines[Num - i - 1];
+	for(int i=0; i<SelectionState->Lines.Num(); ++i){
+		Line& Line = SelectionState->Lines[i];
+		if (Line.Type != ELineType::COMPLETED)
+			continue;
+
+		Line.ShouldBeDeleted = true;
 		uint64 key1 = DividedMathUtility::GetKey(Line.P1);
 		uint64 key2 = DividedMathUtility::GetKey(Line.P2);
-		Line.ShouldBeDeleted = true;
-		SelectionState->Points.Remove(key1);
-		SelectionState->Points.Remove(key2);
+		SelectionState->Points[key1].ShouldBeDeleted = true;
+		SelectionState->Points[key2].ShouldBeDeleted = true;
+		--SelectionState->ToFinalizeCount;
 	}
 	SelectionState->ToFinalizeCount = 0;
 }

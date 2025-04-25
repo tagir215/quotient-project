@@ -36,13 +36,13 @@ void URenderer::RenderLine(const FVector& P1, const FVector& P2, ELineType Type,
 	}
 	else if (Type == ELineType::COMPLETED) {
 		if (PrevType == ELineType::DIVIDEND) {
-			DrawDebugLine(GetWorld(), P1, P2, FColor::Orange, false, 0, DepthPriority2, 3);
+			//DrawDebugLine(GetWorld(), P1, P2, FColor::Orange, false, 0, DepthPriority2, 3);
 		}
 		else if(PrevType == ELineType::DIVISOR){
-			DrawDebugLine(GetWorld(), P1, P2, FColor::Blue, false, 0, DepthPriority2, 3);
+			//DrawDebugLine(GetWorld(), P1, P2, FColor::Blue, false, 0, DepthPriority2, 3);
 		}
 		else {
-			DrawDebugLine(GetWorld(), P1, P2, FColor::White, false, 0, DepthPriority2, 3);
+			//DrawDebugLine(GetWorld(), P1, P2, FColor::White, false, 0, DepthPriority2, 3);
 		}
 	}
 	else if (Type == ELineType::ACTIVATOR) {
@@ -52,118 +52,119 @@ void URenderer::RenderLine(const FVector& P1, const FVector& P2, ELineType Type,
 		DrawDebugLine(GetWorld(), P1, P2, FColor::White, true, INFINITY, DepthPriority2, 20);
 	}
 	else if (Type == ELineType::DIVIDEND) {
-		float s1 = GetDrawScale(P1, Character);
-		float s2 = GetDrawScale(P2, Character);
-		DrawDebugLine(GetWorld(), P1, P2, FColor::Orange, false, 0, DepthPriority1, 3 * ((s1 + s2) * 0.5f));
+		//float s1 = GetDrawScale(P1, Character);
+		//float s2 = GetDrawScale(P2, Character);
+		//DrawDebugLine(GetWorld(), P1, P2, FColor::Orange, false, 0, DepthPriority1, 3 * ((s1 + s2) * 0.5f));
 	}
 	else if (Type == ELineType::DIVISOR) {
-		float s1 = GetDrawScale(P1, Character);
-		float s2 = GetDrawScale(P2, Character);
-		DrawDebugLine(GetWorld(), P1, P2, FColor::Blue, false, 0, DepthPriority1, 3 * ((s1 + s2) * 0.5f));
+		//float s1 = GetDrawScale(P1, Character);
+		//float s2 = GetDrawScale(P2, Character);
+		//DrawDebugLine(GetWorld(), P1, P2, FColor::Blue, false, 0, DepthPriority1, 3 * ((s1 + s2) * 0.5f));
 	}
 
 }
 
-void URenderer::RenderTriangle(const FVector& P1, const FVector& P2, const FVector& P3, uint64 LineId, ELineType Type, ACharacter* Character)
+void URenderer::UpdateALines(const Line& Line, ACharacter* Character)
 {
-	if (!TriangleMap.Contains(LineId)) {
-		ATriangle* Triangle = Character->GetWorld()->SpawnActor<ATriangle>();
-		TriangleMap.Add(LineId, Triangle);
+	// Create the main lines 
+	if (!LineMap.Contains(Line.Id) && !Line.ShouldBeDeleted){
+		ELineType Type = Line.Type;
+		if (Line.Type == ELineType::COMPLETED) {
+			Type = Line.PreviousType;
+		}
+		ALine* RenderLine = CreateALine(Line.P1, Line.P2, Type, Character);
+		if (RenderLine == nullptr)
+			return;
+		RenderLine->Text = Character->GetWorld()->SpawnActor<AMyTextRenderActor>();
+		RenderLine->Text->SetLineText(Line);
 
-		UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(Triangle);
-		TArray<FVector>Vertices = { P1, P2, P3 };
-		TArray<int32>Triangles = { 0, 1, 2 };
-		FVector Normal = FVector::CrossProduct(P2 - P1, P3 - P1);
-		Normal.Normalize();
-		TArray<FVector2D>UVs = { {0,0}, {1,0}, {0,1} };
-		TArray<FVector>Normals = { Normal, Normal, Normal };
-		TArray<FColor>Colors;
-		FVector Tangent = P2 - P1;
-		Tangent.Normalize();
-		TArray<FProcMeshTangent>Tangents;
-		Tangents.Init(FProcMeshTangent(Tangent.X, Tangent.Y, Tangent.Z), 3);
-		Colors.Init(FColor::White, 3);
-		Mesh->CreateMeshSection(0, Vertices, Triangles, Normals, UVs, Colors, Tangents, false);
-		Mesh->RegisterComponent();
-		Mesh->AttachToComponent(Triangle->GetRootComponent(), FAttachmentTransformRules::KeepWorldTransform);
-		UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(TriangleMaterial, this);
-		FColor Color = FColor::White;
-		if (Type == ELineType::DIVIDEND) 
-			Color = FColor::Orange;
-		else if (Type == ELineType::DIVISOR) 
-			Color = FColor::Blue;
-		float n = 1.0f / 255.0f;
-		Material->SetVectorParameterValue(FName("EmissiveColorParam"), FVector(Color.R * n, Color.G * n, Color.B * n));
-		Mesh->SetMaterial(0, Material);
-
-		UCurveFloat* Curve = NewObject<UCurveFloat>(Triangle);
-		Curve->FloatCurve.AddKey(0, 0.3f);
-		Curve->FloatCurve.AddKey(1, 0);
-		Curve->FloatCurve.AddKey(6, 0);
-		Curve->FloatCurve.AddKey(7, 0.3f);
-
-
-		FOnTimelineFloat TimelineCallback;
-		TimelineCallback.BindUFunction(Triangle, FName("UpdateMaterialOpacity"));
-		Triangle->Timeline.AddInterpFloat(Curve, TimelineCallback);
-		Triangle->Timeline.SetLooping(true);
-
-		Triangle->Mesh = Mesh;
-		Triangle->Material = Material;
-	}
-	else {
-		ATriangle* Triangle = TriangleMap.FindChecked(LineId);
-		Triangle->Timeline.TickTimeline(Character->GetWorld()->GetDeltaSeconds());
+		LineMap.Add(Line.Id, { RenderLine });
 	}
 
+	if (LineMap.Contains(Line.Id) && Line.ShouldBeDeleted) {
+		TArray<ALine*> RenderLines = LineMap[Line.Id];
+		for (ALine* RenderLine : RenderLines) {
+			if(RenderLine->Text != nullptr)
+				RenderLine->Text->Destroy();
+			RenderLine->Destroy();
+		}
+		LineMap.FindAndRemoveChecked(Line.Id);
+	}
+}
+
+ALine* URenderer::CreateALine(const FVector& P1, const FVector& P2, ELineType Type, ACharacter* Character)
+{
+	ALine* RenderLine = Character->GetWorld()->SpawnActor<ALine>();
+
+	FColor Color;
+	UMaterialInstanceDynamic* Material = nullptr;
 
 	if (Type == ELineType::DIVIDEND) {
+		Material = UMaterialInstanceDynamic::Create(LineMaterial, RenderLine);
+		Color = FColor::Orange;
+		Material->SetVectorParameterValue(FName("Color"), FVector(Color.R, Color.G, Color.B));
+		Material->SetScalarParameterValue(FName("Intensity"), 100);
 	}
 	else if (Type == ELineType::DIVISOR) {
+		Material = UMaterialInstanceDynamic::Create(LineMaterial, RenderLine);
+		Color = FColor::Blue;
+		Material->SetVectorParameterValue(FName("Color"), FVector(Color.R, Color.G, Color.B));
+		Material->SetScalarParameterValue(FName("Intensity"), 100);
 	}
+	else if (Type == ELineType::ACTIVATOR) {
+		Material = UMaterialInstanceDynamic::Create(ActivatorMaterial, RenderLine);
+	}
+	else {
+		return nullptr;
+	}
+
+	RenderLine->Mesh = NewObject<UStaticMeshComponent>(RenderLine);
+	RenderLine->Mesh->SetStaticMesh(LineMesh);
+
+	float Length = FVector::Distance(P1, P2);
+	RenderLine->Mesh->SetWorldScale3D({ 0.01f,0.01f,Length * 0.01f });
+	FVector Center = (P1 + P2) * 0.5f;
+	RenderLine->Mesh->SetWorldLocation(Center);
+	FVector Dir = P2 - P1;
+	Dir.Normalize();
+	FQuat RotationQuat = FRotationMatrix::MakeFromZ(Dir).ToQuat();
+	RenderLine->Mesh->SetWorldRotation(RotationQuat);
+
+	RenderLine->Mesh->SetMaterial(0, Material);
+	RenderLine->Mesh->RegisterComponent();
+
+	return RenderLine;
 }
+
 
 void URenderer::RenderAllLines(const TArray<Line>& Lines, ACharacter* Character)
 {
 	for (const Line& Line : Lines) {
 		FVector P1 = Line.P1 + Line.N;
 		FVector P2 = Line.P2 + Line.N;
-		if (Line.Type == ELineType::DIVIDEND || Line.Type == ELineType::DIVISOR) {
-			//RenderTriangle(P1, P2, Line.PuzzleP, Line.Id, Line.Type, Character);
-			RenderConnectingLine(Line, Character, Line.Type);
-		}
-		else if (Line.PreviousType == ELineType::DIVIDEND || Line.PreviousType == ELineType::DIVISOR) {
-			//RenderTriangle(P1, P2, Line.PuzzleP, Line.Id, Line.PreviousType, Character);
-			RenderConnectingLine(Line, Character, Line.PreviousType);
-		}
-
 		RenderLine(P1, P2, Line.Type, Character, Line.PreviousType);
 
+		UpdateALines(Line, Character);
 
-		if (TextRenderMap.Contains(Line.Id)) {
-			if (Line.ShouldBeDeleted) {
-				AMyTextRenderActor* Text = TextRenderMap[Line.Id];
-				Text->Destroy();
-				TextRenderMap.FindAndRemoveChecked(Line.Id);
-				if (TriangleMap.Contains(Line.Id)) {
-					ATriangle* Triangle = TriangleMap[Line.Id];
-					TriangleMap.FindAndRemoveChecked(Line.Id);
-					Triangle->Destroy();
-				}
-			}
+		if (Line.Type == ELineType::DIVIDEND || Line.Type == ELineType::DIVISOR) {
+			CreateConnectingLines(Line, Character, Line.Type);
 		}
-		else {
-			if (Line.ShouldBeDeleted) continue;
+		else if (Line.PreviousType == ELineType::DIVIDEND || Line.PreviousType == ELineType::DIVISOR) {
+			CreateConnectingLines(Line, Character, Line.PreviousType);
+		}
 
-			AMyTextRenderActor* Text = Character->GetWorld()->SpawnActor<AMyTextRenderActor>();
-			Text->SetLineText(Line);
-			TextRenderMap.Add(Line.Id, Text);
-		}
+
 	}
 }
 
-void URenderer::RenderConnectingLine(const Line& Line, ACharacter* Character, ELineType LineType)
+void URenderer::CreateConnectingLines(const Line& Line, ACharacter* Character, ELineType LineType)
 {
+	if (!LineMap.Contains(Line.Id))
+		return;
+
+	if (LineMap[Line.Id].Num() > 1 || Line.ShouldBeDeleted)
+		return;
+
 	const float EnergyBallOffsetZ = -222.811291f;
 	const float EnergyBallOffsetY = 50.0f;
 	const float DistBetweenPoints = 70;
@@ -207,7 +208,7 @@ void URenderer::RenderConnectingLine(const Line& Line, ACharacter* Character, EL
 			NextStartPoint = LineP + Line.N * Margin + FVector(0, 0, RayHeight);
 		}
 		const float RayDepth = -100000;
-		FVector NextEndPoint = NextStartPoint + FVector(0,0,RayDepth);
+		FVector NextEndPoint = NextStartPoint + FVector(0, 0, RayDepth);
 		FHitResult HitResultTop;
 		Character->GetWorld()->LineTraceSingleByChannel(HitResultTop, NextStartPoint, NextEndPoint, ECollisionChannel::ECC_Visibility);
 
@@ -217,28 +218,37 @@ void URenderer::RenderConnectingLine(const Line& Line, ACharacter* Character, EL
 		FHitResult HitResultLedge;
 		Character->GetWorld()->LineTraceSingleByChannel(HitResultLedge, NextLedgeStartPoint, NextLedgeEndPoint, ECollisionChannel::ECC_Visibility);
 
-		//FColor ledgeColor = HitResultLedge.bBlockingHit ? FColor::Yellow : FColor::Blue;
+		/*
+		FColor ledgeColor = HitResultLedge.bBlockingHit ? FColor::Yellow : FColor::Blue;
 		DrawDebugLine(Character->GetWorld(), NextStartPoint, NextEndPoint, FColor::Cyan);
-		//DrawDebugLine(Character->GetWorld(), NextLedgeStartPoint, NextLedgeEndPoint, ledgeColor, false, 0, 100, 2);
+		DrawDebugLine(Character->GetWorld(), NextLedgeStartPoint, NextLedgeEndPoint, ledgeColor, false, 0, 100, 2);
+		*/
 
 		FVector ImpactPoint = HitResultLedge.bBlockingHit ? HitResultLedge.ImpactPoint - LedgeOffsetV : HitResultTop.ImpactPoint;
 
 		if (i == 0) {
 			Dir2D = Line.N;
-			DrawDebugLine(Character->GetWorld(), LineP, HitResultTop.ImpactPoint, Color, false, 0, Thickness);
+			//DrawDebugLine(Character->GetWorld(), LineP, HitResultTop.ImpactPoint, Color, false, 0, Thickness);
+			ALine* RenderLine = CreateALine(LineP, HitResultTop.ImpactPoint, ELineType::ACTIVATOR, Character);
+			LineMap[Line.Id].Add(RenderLine);
 
 			LastStartPoint = HitResultTop.ImpactPoint;
 			LastDrawPoint = HitResultTop.ImpactPoint;
 		}
 		else {
-			//const float radius = 1.2f;
 			const int segments = 10;
 			if (even) {
-				DrawDebugLine(Character->GetWorld(), ImpactPoint, LastDrawPoint, Color, false, 0, Thickness);
+				//DrawDebugLine(Character->GetWorld(), ImpactPoint, LastDrawPoint, Color, false, 0, Thickness);
+				ALine* RenderLine = CreateALine(LastDrawPoint, ImpactPoint, ELineType::ACTIVATOR, Character);
+				LineMap[Line.Id].Add(RenderLine);
+
 				LastDrawPoint = ImpactPoint;
 			}
 
-			//DrawDebugSphere(Character->GetWorld(), HitResult.ImpactPoint, radius, segments, Color);
+			/*
+			const float radius = 1.2f;
+			DrawDebugSphere(Character->GetWorld(), HitResult.ImpactPoint, radius, segments, Color);
+			*/
 
 			LastStartPoint = ImpactPoint;
 		}
@@ -255,13 +265,6 @@ void URenderer::DrawText(const FString& String, const FVector& Pos, FColor Color
 	Controller->ProjectWorldLocationToScreen(Pos, TextPos);
 	GEngine->AddOnScreenDebugMessage((int)TextPos.X, (int)TextPos.Y, Color, String);
 
-}
-
-void URenderer::DrawTextState(const SelectionState& SelectionState, ACharacter* Character)
-{
-	for (auto& pair : TextRenderMap) {
-
-	}
 }
 
 void URenderer::RenderSelectionState(const SelectionState& SelectionState, ACharacter* Character)
@@ -317,7 +320,3 @@ void URenderer::RenderSnappingPoint(const FVector& P, ACharacter* Character)
 }
 
 
-void ATriangle::UpdateMaterialOpacity(float Value)
-{
-	Material->SetScalarParameterValue("OpacityParam", Value);
-}
