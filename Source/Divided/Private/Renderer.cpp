@@ -122,7 +122,9 @@ ALine* URenderer::CreateALine(const FVector& P1, const FVector& P2, ELineType Ty
 	RenderLine->Mesh->SetStaticMesh(LineMesh);
 
 	float Length = FVector::Distance(P1, P2);
-	RenderLine->Mesh->SetWorldScale3D({ 0.01f,0.01f,Length * 0.01f });
+	float scale = 0.01f;
+	float r = 1.1f;
+	RenderLine->Mesh->SetWorldScale3D({ scale * r, scale * r,Length * 0.01f });
 	FVector Center = (P1 + P2) * 0.5f;
 	RenderLine->Mesh->SetWorldLocation(Center);
 	FVector Dir = P2 - P1;
@@ -166,8 +168,8 @@ void URenderer::CreateConnectingLines(const Line& Line, ACharacter* Character, E
 		return;
 
 	const float EnergyBallOffsetZ = -222.811291f;
-	const float EnergyBallOffsetY = 50.0f;
-	const float DistBetweenPoints = 70;
+	const float EnergyBallOffsetY = 0;
+	const float DistBetweenPoints = 50;
 	const float RayHeight = 50;
 	const float Margin = 1;
 	const float Thickness = 1.3f;
@@ -189,7 +191,8 @@ void URenderer::CreateConnectingLines(const Line& Line, ACharacter* Character, E
 		FVector Dir3D = PuzzleP - LastStartPoint;
 		FVector Dir2D = FVector(Dir3D.X, Dir3D.Y, 0);
 		if (Dir3D.Length() < 70) {
-			DrawDebugLine(Character->GetWorld(), LastDrawPoint, PuzzleP, Color, false, 0, Thickness);
+			//DrawDebugLine(Character->GetWorld(), LastDrawPoint, PuzzleP, Color, false, 0, Thickness);
+			ALine* RenderLine = CreateALine(LastDrawPoint, PuzzleP, ELineType::ACTIVATOR, Character);
 			break;
 		}
 		Dir2D.Normalize();
@@ -239,7 +242,7 @@ void URenderer::CreateConnectingLines(const Line& Line, ACharacter* Character, E
 			const int segments = 10;
 			if (even) {
 				//DrawDebugLine(Character->GetWorld(), ImpactPoint, LastDrawPoint, Color, false, 0, Thickness);
-				ALine* RenderLine = CreateALine(LastDrawPoint, ImpactPoint, ELineType::ACTIVATOR, Character);
+				ALine* RenderLine = CreateALine(ImpactPoint, LastDrawPoint, ELineType::ACTIVATOR, Character);
 				LineMap[Line.Id].Add(RenderLine);
 
 				LastDrawPoint = ImpactPoint;
