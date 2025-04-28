@@ -98,21 +98,23 @@ ALine* URenderer::CreateALine(const FVector& P1, const FVector& P2, ELineType Ty
 
 	FColor Color;
 	UMaterialInstanceDynamic* Material = nullptr;
+	float r = 1.1f;
 
 	if (Type == ELineType::DIVIDEND) {
 		Material = UMaterialInstanceDynamic::Create(LineMaterial, RenderLine);
-		Color = FColor::Orange;
+		Color = LineAColor;
 		Material->SetVectorParameterValue(FName("Color"), FVector(Color.R, Color.G, Color.B));
-		Material->SetScalarParameterValue(FName("Intensity"), 100);
+		r = ProblemLineThickness;
 	}
 	else if (Type == ELineType::DIVISOR) {
 		Material = UMaterialInstanceDynamic::Create(LineMaterial, RenderLine);
-		Color = FColor::Blue;
+		Color = LineBColor;
 		Material->SetVectorParameterValue(FName("Color"), FVector(Color.R, Color.G, Color.B));
-		Material->SetScalarParameterValue(FName("Intensity"), 100);
+		r = ProblemLineThickness;
 	}
 	else if (Type == ELineType::ACTIVATOR) {
 		Material = UMaterialInstanceDynamic::Create(ActivatorMaterial, RenderLine);
+		r = ConnectingLineThickness;
 	}
 	else {
 		return nullptr;
@@ -120,10 +122,11 @@ ALine* URenderer::CreateALine(const FVector& P1, const FVector& P2, ELineType Ty
 
 	RenderLine->Mesh = NewObject<UStaticMeshComponent>(RenderLine);
 	RenderLine->Mesh->SetStaticMesh(LineMesh);
+	RenderLine->Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	RenderLine->Mesh->SetGenerateOverlapEvents(false);
 
 	float Length = FVector::Distance(P1, P2);
 	float scale = 0.01f;
-	float r = 1.1f;
 	RenderLine->Mesh->SetWorldScale3D({ scale * r, scale * r,Length * 0.01f });
 	FVector Center = (P1 + P2) * 0.5f;
 	RenderLine->Mesh->SetWorldLocation(Center);
@@ -167,11 +170,11 @@ void URenderer::CreateConnectingLines(const Line& Line, ACharacter* Character, E
 	if (LineMap[Line.Id].Num() > 1 || Line.ShouldBeDeleted)
 		return;
 
-	const float EnergyBallOffsetZ = -222.811291f;
+	const float EnergyBallOffsetZ = -0;
 	const float EnergyBallOffsetY = 0;
 	const float DistBetweenPoints = 50;
 	const float RayHeight = 50;
-	const float Margin = 1;
+	const float LedgeMargin = 1;
 	const float Thickness = 1.3f;
 	const int PointOffset = 11;
 	const float LedgeOffset = -3;
@@ -180,17 +183,18 @@ void URenderer::CreateConnectingLines(const Line& Line, ACharacter* Character, E
 	FVector PuzzleP = Line.PuzzleP;
 	PuzzleP += FVector(0, EnergyBallOffsetY, EnergyBallOffsetZ);
 	float Dist = FVector::Distance(LineP, PuzzleP);
-	int PointCount = Dist / DistBetweenPoints;
 	FColor Color = LineType == ELineType::DIVIDEND ? FColor::Orange : FColor::Blue;
 	FVector LastStartPoint = LineP;
 	FVector LastDrawPoint = LineP;
 
-	bool even = true;
+	bool FlatSurface = true;
+	bool LastWasEdge = false;
 
 	for (int i = 0; i < 300; ++i) {
 		FVector Dir3D = PuzzleP - LastStartPoint;
 		FVector Dir2D = FVector(Dir3D.X, Dir3D.Y, 0);
-		if (Dir3D.Length() < 70) {
+		float CurrentDistanceToTheEnd = Dir3D.Length();
+		if (CurrentDistanceToTheEnd < 70) {
 			//DrawDebugLine(Character->GetWorld(), LastDrawPoint, PuzzleP, Color, false, 0, Thickness);
 			ALine* RenderLine = CreateALine(LastDrawPoint, PuzzleP, ELineType::ACTIVATOR, Character);
 			break;
@@ -205,10 +209,11 @@ void URenderer::CreateConnectingLines(const Line& Line, ACharacter* Character, E
 			Dir2D = FVector(0, Dir2D.Y / absY, 0);
 		}
 
+		float DistBetweenPointsCurrent = LastWasEdge ? LedgeMargin : CurrentDistanceToTheEnd * 0.4f + DistBetweenPoints;
 
-		FVector NextStartPoint = LastStartPoint + Dir2D * DistBetweenPoints + FVector(0, 0, RayHeight);
+		FVector NextStartPoint = LastStartPoint + Dir2D * DistBetweenPointsCurrent + FVector(0, 0, RayHeight);
 		if (i == 0) {
-			NextStartPoint = LineP + Line.N * Margin + FVector(0, 0, RayHeight);
+			NextStartPoint = LineP + Line.N * LedgeMargin + FVector(0, 0, RayHeight);
 		}
 		const float RayDepth = -100000;
 		FVector NextEndPoint = NextStartPoint + FVector(0, 0, RayDepth);
@@ -221,17 +226,18 @@ void URenderer::CreateConnectingLines(const Line& Line, ACharacter* Character, E
 		FHitResult HitResultLedge;
 		Character->GetWorld()->LineTraceSingleByChannel(HitResultLedge, NextLedgeStartPoint, NextLedgeEndPoint, ECollisionChannel::ECC_Visibility);
 
-		/*
 		FColor ledgeColor = HitResultLedge.bBlockingHit ? FColor::Yellow : FColor::Blue;
-		DrawDebugLine(Character->GetWorld(), NextStartPoint, NextEndPoint, FColor::Cyan);
-		DrawDebugLine(Character->GetWorld(), NextLedgeStartPoint, NextLedgeEndPoint, ledgeColor, false, 0, 100, 2);
-		*/
 
-		FVector ImpactPoint = HitResultLedge.bBlockingHit ? HitResultLedge.ImpactPoint - LedgeOffsetV : HitResultTop.ImpactPoint;
+		//DrawDebugLine(Character->GetWorld(), NextStartPoint, NextEndPoint, FColor::Cyan, true, 10000000000);
+		//DrawDebugLine(Character->GetWorld(), NextLedgeStartPoint, NextLedgeEndPoint, ledgeColor, true, 1000000000000, 100, 2);
+
+		bool LedgePoint = HitResultLedge.bBlockingHit && FlatSurface && !LastWasEdge;
+		LastWasEdge = LedgePoint;
+
+		FVector ImpactPoint = LedgePoint ? HitResultLedge.ImpactPoint - LedgeOffsetV : HitResultTop.ImpactPoint;
 
 		if (i == 0) {
 			Dir2D = Line.N;
-			//DrawDebugLine(Character->GetWorld(), LineP, HitResultTop.ImpactPoint, Color, false, 0, Thickness);
 			ALine* RenderLine = CreateALine(LineP, HitResultTop.ImpactPoint, ELineType::ACTIVATOR, Character);
 			LineMap[Line.Id].Add(RenderLine);
 
@@ -240,23 +246,20 @@ void URenderer::CreateConnectingLines(const Line& Line, ACharacter* Character, E
 		}
 		else {
 			const int segments = 10;
-			if (even) {
-				//DrawDebugLine(Character->GetWorld(), ImpactPoint, LastDrawPoint, Color, false, 0, Thickness);
-				ALine* RenderLine = CreateALine(ImpactPoint, LastDrawPoint, ELineType::ACTIVATOR, Character);
-				LineMap[Line.Id].Add(RenderLine);
+			ALine* RenderLine = CreateALine(ImpactPoint, LastDrawPoint, ELineType::ACTIVATOR, Character);
+			LineMap[Line.Id].Add(RenderLine);
 
-				LastDrawPoint = ImpactPoint;
-			}
+			FVector LineDir = ImpactPoint - LastDrawPoint;
+			FlatSurface = FMath::IsNearlyZero(LineDir.Z);
 
-			/*
+			LastDrawPoint = ImpactPoint;
+
 			const float radius = 1.2f;
-			DrawDebugSphere(Character->GetWorld(), HitResult.ImpactPoint, radius, segments, Color);
-			*/
+			//DrawDebugSphere(Character->GetWorld(), ImpactPoint, radius, segments, Color, true, 100000000);
 
 			LastStartPoint = ImpactPoint;
 		}
 
-		even = !even;
 
 	}
 }

@@ -49,6 +49,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Design")
 	UMaterialInterface* ActivatorMaterial;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Design")
+	float ProblemLineThickness = 1.1f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Design")
+	float ConnectingLineThickness = 3.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Design")
+	FColor LineAColor = FColor::Orange;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Design")
+	FColor LineBColor = FColor::Blue;
+
 
 	UFUNCTION(BlueprintCallable)
 	void RenderLine(const FVector& P1, const FVector& P2, ELineType Type, ACharacter* Character, ELineType PrevType = ELineType::NONE);
